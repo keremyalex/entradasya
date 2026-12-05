@@ -1,0 +1,29 @@
+# Dependencias y artefactos de compilación
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Variables de entorno y secretos (solo se sube .env.example)
+.env
+.env.*
+!.env.example
+
+# Almacenamiento local generado en runtime
+storage/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores / IDEs
+.vscode/
+.idea/
+*.swp
+*.swo

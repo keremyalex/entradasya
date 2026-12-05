@@ -1,0 +1,78 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+}
+
+enum CapacityOperationType {
+  RESERVATION
+  RELEASE
+}
+
+model Event {
+  id                String              @id @default(uuid()) @db.Uuid
+  organizerId       String              @map("organizer_id") @db.Uuid
+  name              String              @db.VarChar(180)
+  description       String
+  startsAt          DateTime            @map("starts_at") @db.Timestamptz(3)
+  venueName         String              @map("venue_name") @db.VarChar(180)
+  venueAddress      String              @map("venue_address") @db.VarChar(255)
+  city              String              @db.VarChar(120)
+  coverImagePath    String?             @map("cover_image_path") @db.VarChar(500)
+  sectorMapPath     String?             @map("sector_map_path") @db.VarChar(500)
+  status            EventStatus         @default(DRAFT)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sectors           Sector[]
+  capacityOperations CapacityOperation[]
+
+  @@index([status, startsAt])
+  @@index([organizerId])
+  @@map("events")
+}
+
+model Sector {
+  id                  String              @id @default(uuid()) @db.Uuid
+  eventId             String              @map("event_id") @db.Uuid
+  name                String              @db.VarChar(120)
+  description         String
+  price               Decimal             @db.Decimal(12, 2)
+  currency            String              @default("BOB") @db.Char(3)
+  capacity            Int
+  availableCapacity   Int                 @map("available_capacity")
+  active              Boolean             @default(true)
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  event               Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  capacityOperations  CapacityOperation[]
+
+  @@unique([eventId, name])
+  @@index([eventId, active])
+  @@map("sectors")
+}
+
+model CapacityOperation {
+  id        String                @id @default(uuid()) @db.Uuid
+  orderId   String                @map("order_id") @db.Uuid
+  eventId   String                @map("event_id") @db.Uuid
+  sectorId  String                @map("sector_id") @db.Uuid
+  quantity  Int
+  type      CapacityOperationType
+  createdAt DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  event     Event                 @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  sector    Sector                @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, type])
+  @@index([eventId, sectorId])
+  @@map("capacity_operations")
+}

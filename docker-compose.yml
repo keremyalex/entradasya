@@ -1,0 +1,239 @@
+name: entradasya
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 128
+  mem_limit: 320m
+  cpus: 0.5
+  logging: *default-logging
+  tmpfs:
+    - /tmp:size=64m
+
+services:
+  entradasya-postgres:
+    image: postgres:17-alpine
+    container_name: entradasya-postgres
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    logging: *default-logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_local_dev_password}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-dbs.sql:/docker-entrypoint-initdb.d/01-init-dbs.sql:ro
+      - ./docker/postgres/02-apply-migrations.sh:/docker-entrypoint-initdb.d/02-apply-migrations.sh:ro
+      - ./entradasya-auth-service/prisma/migrations:/migrations/auth:ro
+      - ./entradasya-events-service/prisma/migrations:/migrations/events:ro
+      - ./entradasya-orders-service/prisma/migrations:/migrations/orders:ro
+      - ./entradasya-payments-service/prisma/migrations:/migrations/payments:ro
+      - ./entradasya-tickets-service/prisma/migrations:/migrations/tickets:ro
+      - ./entradasya-checkin-service/prisma/migrations:/migrations/checkin:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+
+  entradasya-mailpit:
+    image: axllent/mailpit:v1.24
+    container_name: entradasya-mailpit
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.25
+    logging: *default-logging
+    ports:
+      - "8025:8025"
+    networks:
+      - backend
+
+  entradasya-auth-service:
+    <<: *hardened
+    image: entradasya-auth-service:${IMAGE_TAG:-1.0.0}
+    container_name: entradasya-auth-service
+    build: ./entradasya-auth-service
+    environment:
+      SERVICE_NAME: auth-service
+      PORT: 3001
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      DATABASE_URL: postgresql://auth_user:auth_pass@entradasya-postgres:5432/auth_db
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN_SECONDS: ${JWT_EXPIRES_IN_SECONDS:-3600}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+    depends_on:
+      entradasya-postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  entradasya-events-service:
+    <<: *hardened
+    image: entradasya-events-service:${IMAGE_TAG:-1.0.0}
+    container_name: entradasya-events-service
+    build: ./entradasya-events-service
+    environment:
+      SERVICE_NAME: events-service
+      PORT: 3002
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      DATABASE_URL: postgresql://events_user:events_pass@entradasya-postgres:5432/events_db
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      EVENT_IMAGES_PATH: /app/storage/event-images
+      VENUE_MAPS_PATH: /app/storage/venue-maps
+    volumes:
+      - events_storage:/app/storage
+    depends_on:
+      entradasya-postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  entradasya-orders-service:
+    <<: *hardened
+    image: entradasya-orders-service:${IMAGE_TAG:-1.0.0}
+    container_name: entradasya-orders-service
+    build: ./entradasya-orders-service
+    environment:
+      PORT: 3003
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      DATABASE_URL: postgresql://orders_user:orders_pass@entradasya-postgres:5432/orders_db?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      EVENTS_SERVICE_URL: http://entradasya-events-service:3002
+      PAYMENTS_SERVICE_URL: http://entradasya-payments-service:3004
+      TICKETS_SERVICE_URL: http://entradasya-tickets-service:3005
+      NOTIFICATIONS_SERVICE_URL: http://entradasya-notifications-service:3006
+      HTTP_TIMEOUT_MS: 3000
+    depends_on:
+      entradasya-postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  entradasya-payments-service:
+    <<: *hardened
+    image: entradasya-payments-service:${IMAGE_TAG:-1.0.0}
+    container_name: entradasya-payments-service
+    build: ./entradasya-payments-service
+    environment:
+      PORT: 3004
+      DATABASE_URL: postgresql://payments_user:payments_pass@entradasya-postgres:5432/payments_db?schema=public
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+    depends_on:
+      entradasya-postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  entradasya-tickets-service:
+    <<: *hardened
+    image: entradasya-tickets-service:${IMAGE_TAG:-1.0.0}
+    container_name: entradasya-tickets-service
+    build: ./entradasya-tickets-service
+    environment:
+      PORT: 3005
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      DATABASE_URL: postgresql://tickets_user:tickets_pass@entradasya-postgres:5432/tickets_db?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      AUTH_SERVICE_URL: http://entradasya-auth-service:3001
+      EVENTS_SERVICE_URL: http://entradasya-events-service:3002
+      TICKETS_STORAGE_PATH: /app/storage/tickets
+      HTTP_TIMEOUT_MS: 3000
+    volumes:
+      - tickets_storage:/app/storage
+    depends_on:
+      entradasya-postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  entradasya-notifications-service:
+    <<: *hardened
+    image: entradasya-notifications-service:${IMAGE_TAG:-1.0.0}
+    container_name: entradasya-notifications-service
+    build: ./entradasya-notifications-service
+    environment:
+      PORT: 3006
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      AUTH_SERVICE_URL: http://entradasya-auth-service:3001
+      TICKETS_SERVICE_URL: http://entradasya-tickets-service:3005
+      HTTP_TIMEOUT_MS: 3000
+      SMTP_HOST: entradasya-mailpit
+      SMTP_PORT: 1025
+      MAIL_FROM: ${MAIL_FROM:-no-reply@entradasya.local}
+      WEB_URL: ${WEB_URL:-http://localhost:8080}
+    depends_on:
+      - entradasya-mailpit
+    networks:
+      - backend
+
+  entradasya-checkin-service:
+    <<: *hardened
+    image: entradasya-checkin-service:${IMAGE_TAG:-1.0.0}
+    container_name: entradasya-checkin-service
+    build: ./entradasya-checkin-service
+    environment:
+      PORT: 3007
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      DATABASE_URL: postgresql://checkin_user:checkin_pass@entradasya-postgres:5432/checkin_db?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      TICKETS_SERVICE_URL: http://entradasya-tickets-service:3005
+      EVENTS_SERVICE_URL: http://entradasya-events-service:3002
+      HTTP_TIMEOUT_MS: 3000
+    depends_on:
+      entradasya-postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  entradasya-web:
+    <<: *hardened
+    image: entradasya-web:${IMAGE_TAG:-1.0.0}
+    container_name: entradasya-web
+    build: ./entradasya-web
+    mem_limit: 128m
+    cpus: 0.25
+    ports:
+      - "8080:8080"
+    tmpfs:
+      - /tmp:size=16m
+      - /var/cache/nginx:size=32m
+      - /var/run:size=8m
+    depends_on:
+      entradasya-auth-service:
+        condition: service_healthy
+      entradasya-events-service:
+        condition: service_healthy
+      entradasya-orders-service:
+        condition: service_healthy
+      entradasya-tickets-service:
+        condition: service_healthy
+      entradasya-checkin-service:
+        condition: service_healthy
+    networks:
+      - backend
+
+volumes:
+  pg_data:
+  events_storage:
+  tickets_storage:
+
+networks:
+  backend:
+    driver: bridge
