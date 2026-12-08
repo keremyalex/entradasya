@@ -1,75 +1,83 @@
-name: DevSecOps Monorepo Pipeline
+name: DevSecOps Pipeline
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
   pull_request:
-    branches: [ main ]
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   security-audit:
+    name: DevSecOps Audit (${{ matrix.service }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
           - service: entradasya-auth-service
-            context: ./services/auth-service
-            dockerfile: ./services/auth-service/Dockerfile
+            context: ./entradasya-auth-service
+            dockerfile: ./entradasya-auth-service/Dockerfile
           - service: entradasya-events-service
-            context: ./services/events-service
-            dockerfile: ./services/events-service/Dockerfile
+            context: ./entradasya-events-service
+            dockerfile: ./entradasya-events-service/Dockerfile
           - service: entradasya-orders-service
-            context: ./services/orders-service
-            dockerfile: ./services/orders-service/Dockerfile
+            context: ./entradasya-orders-service
+            dockerfile: ./entradasya-orders-service/Dockerfile
           - service: entradasya-payments-service
-            context: ./services/payments-service
-            dockerfile: ./services/payments-service/Dockerfile
+            context: ./entradasya-payments-service
+            dockerfile: ./entradasya-payments-service/Dockerfile
           - service: entradasya-tickets-service
-            context: ./services/tickets-service
-            dockerfile: ./services/tickets-service/Dockerfile
+            context: ./entradasya-tickets-service
+            dockerfile: ./entradasya-tickets-service/Dockerfile
           - service: entradasya-checkin-service
-            context: ./services/checkin-service
-            dockerfile: ./services/checkin-service/Dockerfile
+            context: ./entradasya-checkin-service
+            dockerfile: ./entradasya-checkin-service/Dockerfile
           - service: entradasya-notifications-service
-            context: ./services/notifications-service
-            dockerfile: ./services/notifications-service/Dockerfile
+            context: ./entradasya-notifications-service
+            dockerfile: ./entradasya-notifications-service/Dockerfile
           - service: entradasya-web
-            context: ./services/web
-            dockerfile: ./services/web/Dockerfile
+            context: ./entradasya-web
+            dockerfile: ./entradasya-web/Dockerfile
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Lint Dockerfile with Hadolint
-        uses: hadolint/hadolint-action@v3.1.0
+      - name: Lint Dockerfile (Hadolint)
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: ${{ matrix.dockerfile }}
           failure-threshold: warning
 
-      - name: Build Docker image
+      - name: Build local Docker image
         run: |
           docker build \
             -f "${{ matrix.dockerfile }}" \
             -t "cesar1999/${{ matrix.service }}:${{ github.sha }}" \
             "${{ matrix.context }}"
 
-      - name: Generate SBOM with Syft
+      - name: Generate SBOM (Syft)
         uses: anchore/sbom-action@v0
         with:
           image: cesar1999/${{ matrix.service }}:${{ github.sha }}
           format: cyclonedx-json
           output-file: sbom-${{ matrix.service }}.json
+          artifact-name: sbom-${{ matrix.service }}.json
 
-      - name: Scan vulnerabilities with Grype
+      - name: Scan vulnerabilities (Grype)
         uses: anchore/scan-action@v7
         with:
           image: cesar1999/${{ matrix.service }}:${{ github.sha }}
           fail-build: true
           severity-cutoff: high
 
-      - name: Audit image with Dockle
+      - name: Audit image CIS Docker Benchmark (Dockle)
         uses: goodwithtech/dockle-action@main
         with:
           image: cesar1999/${{ matrix.service }}:${{ github.sha }}

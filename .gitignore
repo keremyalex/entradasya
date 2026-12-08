@@ -27,3 +27,7 @@ desktop.ini
 .idea/
 *.swp
 *.swo
+
+# Reportes y artefactos temporales de auditoría local
+*.txt
+sbom-*.json
