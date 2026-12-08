@@ -54,7 +54,7 @@ docker compose down -v   # detener y reiniciar bases de datos desde cero
 
 ## Imágenes firmadas en GHCR
 
-Al enviar cambios a `main`, `.github/workflows/devsecops-pipeline.yml` audita los ocho servicios. Si pasan las comprobaciones, publica cada imagen en `ghcr.io/keremyalex/`, la firma por digest con Cosign y verifica la firma con la identidad de este workflow. Los pull requests solo ejecutan las auditorías; no publican imágenes.
+Al enviar cambios a `main`, `.github/workflows/devsecops-pipeline.yml` audita los ocho servicios. Si pasan las comprobaciones, publica cada imagen en `ghcr.io/keremyalex/entradasya/`, la firma por digest con Cosign y verifica la firma con la identidad de este workflow. Los pull requests solo ejecutan las auditorías; no publican imágenes.
 
 El job `release-manifest` entrega el artefacto **`signed-images`** con el archivo `.env.images`. Cada variable contiene una referencia inmutable `ghcr.io/...@sha256:...`. Descarga ese artefacto del run que quieras desplegar y coloca `.env.images` en la raíz del proyecto. Usa el checkout del mismo commit que produjo las imágenes, ya que PostgreSQL carga las migraciones SQL del checkout local al inicializar el volumen.
 

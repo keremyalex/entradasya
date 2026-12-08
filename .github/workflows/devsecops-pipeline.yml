@@ -63,13 +63,13 @@ jobs:
         run: |
           docker build \
             -f "${{ matrix.dockerfile }}" \
-            -t "ghcr.io/keremyalex/${{ matrix.service }}:${{ github.sha }}" \
+            -t "ghcr.io/keremyalex/entradasya/${{ matrix.service }}:${{ github.sha }}" \
             "${{ matrix.context }}"
 
       - name: Generate SBOM (Syft)
         uses: anchore/sbom-action@v0
         with:
-          image: ghcr.io/keremyalex/${{ matrix.service }}:${{ github.sha }}
+          image: ghcr.io/keremyalex/entradasya/${{ matrix.service }}:${{ github.sha }}
           format: cyclonedx-json
           output-file: sbom-${{ matrix.service }}.json
           artifact-name: sbom-${{ matrix.service }}.json
@@ -77,14 +77,14 @@ jobs:
       - name: Scan vulnerabilities (Grype)
         uses: anchore/scan-action@v7
         with:
-          image: ghcr.io/keremyalex/${{ matrix.service }}:${{ github.sha }}
+          image: ghcr.io/keremyalex/entradasya/${{ matrix.service }}:${{ github.sha }}
           fail-build: true
           severity-cutoff: high
 
       - name: Audit image CIS Docker Benchmark (Dockle)
         uses: goodwithtech/dockle-action@main
         with:
-          image: ghcr.io/keremyalex/${{ matrix.service }}:${{ github.sha }}
+          image: ghcr.io/keremyalex/entradasya/${{ matrix.service }}:${{ github.sha }}
           exit-code: "1"
           exit-level: warn
           # Dockle interpreta opciones de build y versiones de paquetes como secretos.
@@ -110,11 +110,11 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          image="ghcr.io/keremyalex/${SERVICE}:${SHA}"
+          image="ghcr.io/keremyalex/entradasya/${SERVICE}:${SHA}"
           docker push "$image"
           digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          signed_image="ghcr.io/keremyalex/${SERVICE}@${digest}"
+          signed_image="ghcr.io/keremyalex/entradasya/${SERVICE}@${digest}"
           identity="https://github.com/${REPOSITORY}/.github/workflows/devsecops-pipeline.yml@refs/heads/main"
           cosign sign --yes "$signed_image"
           cosign verify "$signed_image" \
@@ -154,7 +154,7 @@ jobs:
             digest="$(cut -d= -f2 "digest-${name}.txt")"
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
             key="$(printf '%s' "$service" | tr '[:lower:]' '[:upper:]')_IMAGE"
-            printf '%s=ghcr.io/keremyalex/%s@%s\n' "$key" "$name" "$digest" >> .env.images
+            printf '%s=ghcr.io/keremyalex/entradasya/%s@%s\n' "$key" "$name" "$digest" >> .env.images
           done
           cat .env.images >> "$GITHUB_STEP_SUMMARY"
 

@@ -31,7 +31,7 @@ foreach ($service in $services) {
   if ($null -eq $entry) { throw "Falta el servicio $service" }
   if ($null -ne $entry.build) { throw "El servicio $service todavía tiene build local" }
   $image = $entry.image
-  $expected = '^ghcr\.io/keremyalex/' + [regex]::Escape($service) + '@sha256:[0-9a-f]{64}$'
+  $expected = '^ghcr\.io/keremyalex/entradasya/' + [regex]::Escape($service) + '@sha256:[0-9a-f]{64}$'
   if ($image -cnotmatch $expected) { throw "Imagen o digest inválido para $service" }
   Write-Host "Verificando firma: $service"
   & cosign verify $image --certificate-identity $identity `
