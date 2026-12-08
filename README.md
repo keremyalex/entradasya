@@ -71,3 +71,26 @@ Para inspeccionar la configuración sin arrancar contenedores:
 ```bash
 docker compose --env-file .env --env-file .env.images -f docker-compose.yml -f docker-compose.deploy.yml config
 ```
+
+## Prueba de Falco en Ubuntu WSL2
+
+Desde la terminal de Ubuntu, entra a este repositorio y usa el Docker Engine instalado **dentro de Ubuntu**. El archivo `docker-compose.falco.yml` inicia Falco por separado de los servicios de EntradasYa y usa la sonda modern eBPF para observar eventos del kernel de WSL2.
+
+```bash
+docker compose -f docker-compose.falco.yml up -d
+docker compose -f docker-compose.falco.yml logs -f falco
+```
+
+En otra terminal de Ubuntu, genera una alerta de prueba sin mostrar el contenido del archivo:
+
+```bash
+sudo sh -c 'cat /etc/shadow >/dev/null'
+```
+
+En los registros debe aparecer `Sensitive file opened for reading by non-trusted program` con `file=/etc/shadow`. Para detener la prueba:
+
+```bash
+docker compose -f docker-compose.falco.yml down
+```
+
+Falco requiere acceso a eventos del kernel y al socket de Docker. Esta configuración es para una demostración local en Ubuntu WSL2; la prueba se validó con Falco 0.45.2 y Docker Engine ejecutándose dentro de Ubuntu.
