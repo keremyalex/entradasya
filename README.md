@@ -51,3 +51,23 @@ docker compose logs -f   # ver logs en tiempo real
 docker compose down      # detener contenedores
 docker compose down -v   # detener y reiniciar bases de datos desde cero
 ```
+
+## Imágenes firmadas en GHCR
+
+Al enviar cambios a `main`, `.github/workflows/devsecops-pipeline.yml` audita los ocho servicios. Si pasan las comprobaciones, publica cada imagen en `ghcr.io/keremyalex/`, la firma por digest con Cosign y verifica la firma con la identidad de este workflow. Los pull requests solo ejecutan las auditorías; no publican imágenes.
+
+El job `release-manifest` entrega el artefacto **`signed-images`** con el archivo `.env.images`. Cada variable contiene una referencia inmutable `ghcr.io/...@sha256:...`. Descarga ese artefacto del run que quieras desplegar y coloca `.env.images` en la raíz del proyecto. Usa el checkout del mismo commit que produjo las imágenes, ya que PostgreSQL carga las migraciones SQL del checkout local al inicializar el volumen.
+
+Para desplegar en Windows o PowerShell 7:
+
+1. Crea `.env` a partir de `.env.example` y cambia `JWT_SECRET`, `INTERNAL_API_KEY` y `POSTGRES_PASSWORD` por valores propios. El SQL de inicialización también contiene contraseñas fijas de las seis bases; cámbialas junto con las `DATABASE_URL` antes de usar datos reales.
+2. Si el paquete GHCR es privado, inicia sesión con `docker login ghcr.io` usando un token con permiso `read:packages`.
+3. Instala `cosign` y ejecuta `./scripts/deploy-signed.ps1` desde PowerShell.
+
+El script valida que las ocho referencias tengan digest, comprueba sus firmas y su identidad de GitHub Actions, y solo entonces ejecuta `docker compose up -d --no-build` con `docker-compose.deploy.yml`. El archivo base `docker-compose.yml` sigue sirviendo para desarrollo local. PostgreSQL y Mailpit son imágenes de terceros y no forman parte de las ocho firmas de este proyecto.
+
+Para inspeccionar la configuración sin arrancar contenedores:
+
+```bash
+docker compose --env-file .env --env-file .env.images -f docker-compose.yml -f docker-compose.deploy.yml config
+```

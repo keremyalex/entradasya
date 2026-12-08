@@ -16,6 +16,10 @@ jobs:
   security-audit:
     name: DevSecOps Audit (${{ matrix.service }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -59,13 +63,13 @@ jobs:
         run: |
           docker build \
             -f "${{ matrix.dockerfile }}" \
-            -t "cesar1999/${{ matrix.service }}:${{ github.sha }}" \
+            -t "ghcr.io/keremyalex/${{ matrix.service }}:${{ github.sha }}" \
             "${{ matrix.context }}"
 
       - name: Generate SBOM (Syft)
         uses: anchore/sbom-action@v0
         with:
-          image: cesar1999/${{ matrix.service }}:${{ github.sha }}
+          image: ghcr.io/keremyalex/${{ matrix.service }}:${{ github.sha }}
           format: cyclonedx-json
           output-file: sbom-${{ matrix.service }}.json
           artifact-name: sbom-${{ matrix.service }}.json
@@ -73,13 +77,89 @@ jobs:
       - name: Scan vulnerabilities (Grype)
         uses: anchore/scan-action@v7
         with:
-          image: cesar1999/${{ matrix.service }}:${{ github.sha }}
+          image: ghcr.io/keremyalex/${{ matrix.service }}:${{ github.sha }}
           fail-build: true
           severity-cutoff: high
 
       - name: Audit image CIS Docker Benchmark (Dockle)
         uses: goodwithtech/dockle-action@main
         with:
-          image: cesar1999/${{ matrix.service }}:${{ github.sha }}
+          image: ghcr.io/keremyalex/${{ matrix.service }}:${{ github.sha }}
           exit-code: "1"
           exit-level: warn
+
+      - name: Install Cosign
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: sigstore/cosign-installer@v4.0.0
+
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/login-action@v3.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish, sign and verify image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          SERVICE: ${{ matrix.service }}
+          SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/keremyalex/${SERVICE}:${SHA}"
+          docker push "$image"
+          digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          signed_image="ghcr.io/keremyalex/${SERVICE}@${digest}"
+          identity="https://github.com/${REPOSITORY}/.github/workflows/devsecops-pipeline.yml@refs/heads/main"
+          cosign sign --yes "$signed_image"
+          cosign verify "$signed_image" \
+            --certificate-identity "$identity" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          printf '%s=%s\n' "$SERVICE" "$digest" > "digest-${SERVICE}.txt"
+
+      - name: Upload signed digest
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.service }}
+          path: digest-${{ matrix.service }}.txt
+          if-no-files-found: error
+
+  release-manifest:
+    name: Collect signed image digests
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: security-audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download signed digests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          merge-multiple: true
+
+      - name: Create Compose image environment
+        run: |
+          set -euo pipefail
+          services=(auth events orders payments tickets notifications checkin web)
+          for service in "${services[@]}"; do
+            name="entradasya-${service}-service"
+            if [[ "$service" == web ]]; then name="entradasya-web"; fi
+            digest="$(cut -d= -f2 "digest-${name}.txt")"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            key="$(printf '%s' "$service" | tr '[:lower:]' '[:upper:]')_IMAGE"
+            printf '%s=ghcr.io/keremyalex/%s@%s\n' "$key" "$name" "$digest" >> .env.images
+          done
+          cat .env.images >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Compose image environment
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-images
+          path: .env.images
+          include-hidden-files: true
+          if-no-files-found: error

@@ -1,0 +1,34 @@
+# Usar junto con docker-compose.yml y el artefacto signed-images del CI.
+services:
+  entradasya-auth-service:
+    build: !reset null
+    image: ${AUTH_IMAGE:?Falta AUTH_IMAGE en .env.images}
+    pull_policy: always
+  entradasya-events-service:
+    build: !reset null
+    image: ${EVENTS_IMAGE:?Falta EVENTS_IMAGE en .env.images}
+    pull_policy: always
+  entradasya-orders-service:
+    build: !reset null
+    image: ${ORDERS_IMAGE:?Falta ORDERS_IMAGE en .env.images}
+    pull_policy: always
+  entradasya-payments-service:
+    build: !reset null
+    image: ${PAYMENTS_IMAGE:?Falta PAYMENTS_IMAGE en .env.images}
+    pull_policy: always
+  entradasya-tickets-service:
+    build: !reset null
+    image: ${TICKETS_IMAGE:?Falta TICKETS_IMAGE en .env.images}
+    pull_policy: always
+  entradasya-notifications-service:
+    build: !reset null
+    image: ${NOTIFICATIONS_IMAGE:?Falta NOTIFICATIONS_IMAGE en .env.images}
+    pull_policy: always
+  entradasya-checkin-service:
+    build: !reset null
+    image: ${CHECKIN_IMAGE:?Falta CHECKIN_IMAGE en .env.images}
+    pull_policy: always
+  entradasya-web:
+    build: !reset null
+    image: ${WEB_IMAGE:?Falta WEB_IMAGE en .env.images}
+    pull_policy: always
