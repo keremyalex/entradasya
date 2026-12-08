@@ -37,7 +37,7 @@ RUN pnpm build \
 # ==============================================================================
 # ETAPA 2: runner (imagen final ultra-liviana y segura para producción)
 # ==============================================================================
-FROM alpine:3.21 AS runner
+FROM alpine:3.22 AS runner
 WORKDIR /app
 
 # Instala solo el binario de Node.js, crea usuario no-root y elimina apk (estilo distroless)

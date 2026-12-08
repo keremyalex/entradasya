@@ -19,7 +19,7 @@ Plataforma de venta y gestión de entradas basada en arquitectura de **8 microse
 
 ## Seguridad y optimización Docker
 
-- **Multi-stage builds** (`builder` → `runner`) sobre `alpine:3.21` mínimo (sin `npm`, `yarn`, `corepack` ni `apk` en producción).
+- **Multi-stage builds** (`builder` → `runner`) sobre Alpine 3.22 para los backends y 3.24 para la web (sin `npm`, `yarn`, `corepack` ni `apk` en producción).
 - **Sin `root`**: todos los servicios corren como `USER node` (UID 1000) o `USER nginx`.
 - **Hardening en `docker-compose.yml`**: `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, `pids_limit: 128`, límites de RAM/CPU, `tmpfs` acotado y rotación de logs.
 - **Red aislada**: los 7 backends y PostgreSQL no exponen puertos al host; todo el tráfico HTTP entra por `entradasya-web` (`:8080`).

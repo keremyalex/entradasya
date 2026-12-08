@@ -24,10 +24,10 @@ RUN pnpm build
 # ==============================================================================
 # ETAPA 2: runner (Alpine mínimo + Nginx sin módulos extra, ~12 MB)
 # ==============================================================================
-FROM alpine:3.21 AS runner
+FROM alpine:3.24 AS runner
 
 # Instala únicamente nginx (sin módulos extra) y elimina apk (estilo distroless)
-RUN apk add --no-cache nginx=~1.26 \
+RUN apk add --no-cache nginx=~1.30 \
   && rm -rf /etc/nginx/http.d /var/www/localhost /sbin/apk /etc/apk /lib/apk /usr/share/apk /var/cache/apk
 
 # Copia la configuración de Nginx (SPA + headers de seguridad + reverse proxy)
