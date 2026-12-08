@@ -22,6 +22,7 @@ jobs:
       id-token: write
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - service: entradasya-auth-service
@@ -63,6 +64,7 @@ jobs:
         run: |
           docker build \
             -f "${{ matrix.dockerfile }}" \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
             -t "ghcr.io/keremyalex/entradasya/${{ matrix.service }}:${{ github.sha }}" \
             "${{ matrix.context }}"
 
@@ -111,7 +113,11 @@ jobs:
         run: |
           set -euo pipefail
           image="ghcr.io/keremyalex/entradasya/${SERVICE}:${SHA}"
-          docker push "$image"
+          for attempt in 1 2 3; do
+            if docker push "$image"; then break; fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 10))"
+          done
           digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           signed_image="ghcr.io/keremyalex/entradasya/${SERVICE}@${digest}"
