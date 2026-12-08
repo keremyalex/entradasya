@@ -72,7 +72,7 @@ FROM alpine:3.21 AS runner
 WORKDIR /app
 
 # Instala solo el binario de Node.js, crea usuario no-root y elimina apk (estilo distroless)
-RUN apk add --no-cache nodejs \
+RUN apk add --no-cache nodejs=~22 \
   && addgroup -g 1000 -S node \
   && adduser -u 1000 -S node -G node \
   && rm -rf /sbin/apk /etc/apk /lib/apk /usr/share/apk /var/cache/apk
@@ -94,7 +94,7 @@ EXPOSE 3003
 
 # Verificación periódica de salud del contenedor
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3003/health/live || exit 1
+  CMD ["wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3003/health/live"]
 
 # Arranca Node directamente (PID 1) para recibir SIGTERM y cerrar conexiones limpiamente
 CMD ["node", "dist/src/main.js"]

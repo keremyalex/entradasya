@@ -27,7 +27,7 @@ RUN pnpm build
 FROM alpine:3.21 AS runner
 
 # Instala únicamente nginx (sin módulos extra) y elimina apk (estilo distroless)
-RUN apk add --no-cache nginx \
+RUN apk add --no-cache nginx=~1.26 \
   && rm -rf /etc/nginx/http.d /var/www/localhost /sbin/apk /etc/apk /lib/apk /usr/share/apk /var/cache/apk
 
 # Copia la configuración de Nginx (SPA + headers de seguridad + reverse proxy)
@@ -44,7 +44,7 @@ EXPOSE 8080
 
 # Verificación periódica de salud del frontend
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:8080/health || exit 1
+  CMD ["wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/health"]
 
 # Arranca Nginx en primer plano (PID 1)
 CMD ["nginx", "-g", "daemon off;"]
