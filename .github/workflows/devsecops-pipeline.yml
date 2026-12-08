@@ -87,6 +87,8 @@ jobs:
           image: ghcr.io/keremyalex/${{ matrix.service }}:${{ github.sha }}
           exit-code: "1"
           exit-level: warn
+          # Dockle interpreta opciones de build y versiones de paquetes como secretos.
+          accept-key: "--chown,NODE_ENV,NODE_OPTIONS,--tries,nodejs,nginx"
 
       - name: Install Cosign
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
