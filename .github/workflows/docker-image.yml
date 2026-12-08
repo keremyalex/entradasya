@@ -1,0 +1,77 @@
+name: DevSecOps Monorepo Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  security-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: entradasya-auth-service
+            context: ./services/auth-service
+            dockerfile: ./services/auth-service/Dockerfile
+          - service: entradasya-events-service
+            context: ./services/events-service
+            dockerfile: ./services/events-service/Dockerfile
+          - service: entradasya-orders-service
+            context: ./services/orders-service
+            dockerfile: ./services/orders-service/Dockerfile
+          - service: entradasya-payments-service
+            context: ./services/payments-service
+            dockerfile: ./services/payments-service/Dockerfile
+          - service: entradasya-tickets-service
+            context: ./services/tickets-service
+            dockerfile: ./services/tickets-service/Dockerfile
+          - service: entradasya-checkin-service
+            context: ./services/checkin-service
+            dockerfile: ./services/checkin-service/Dockerfile
+          - service: entradasya-notifications-service
+            context: ./services/notifications-service
+            dockerfile: ./services/notifications-service/Dockerfile
+          - service: entradasya-web
+            context: ./services/web
+            dockerfile: ./services/web/Dockerfile
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Lint Dockerfile with Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: ${{ matrix.dockerfile }}
+          failure-threshold: warning
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -f "${{ matrix.dockerfile }}" \
+            -t "cesar1999/${{ matrix.service }}:${{ github.sha }}" \
+            "${{ matrix.context }}"
+
+      - name: Generate SBOM with Syft
+        uses: anchore/sbom-action@v0
+        with:
+          image: cesar1999/${{ matrix.service }}:${{ github.sha }}
+          format: cyclonedx-json
+          output-file: sbom-${{ matrix.service }}.json
+
+      - name: Scan vulnerabilities with Grype
+        uses: anchore/scan-action@v7
+        with:
+          image: cesar1999/${{ matrix.service }}:${{ github.sha }}
+          fail-build: true
+          severity-cutoff: high
+
+      - name: Audit image with Dockle
+        uses: goodwithtech/dockle-action@main
+        with:
+          image: cesar1999/${{ matrix.service }}:${{ github.sha }}
+          exit-code: "1"
+          exit-level: warn
