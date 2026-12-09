@@ -87,7 +87,18 @@ En otra terminal de Ubuntu, genera una alerta de prueba sin mostrar el contenido
 sudo sh -c 'cat /etc/shadow >/dev/null'
 ```
 
-En los registros debe aparecer `Sensitive file opened for reading by non-trusted program` con `file=/etc/shadow`. Para detener la prueba:
+En los registros debe aparecer `Sensitive file opened for reading by non-trusted program` con `file=/etc/shadow`.
+
+Si también está levantado EntradasYa, puedes provocar la misma alerta **dentro del contenedor web**, sin imprimir el contenido del archivo:
+
+```bash
+docker exec -u 0 entradasya-web sh -c 'cat /etc/shadow >/dev/null'
+docker logs entradasya-falco 2>&1 | grep 'container_name=entradasya-web'
+```
+
+La alerta debe indicar `container_name=entradasya-web`. Esta prueba controlada confirma que Falco observa un contenedor de la aplicación; no implica que bloquee la acción. En WSL, mantén abierta una terminal de Ubuntu durante la demostración, porque los servicios de `systemd` por sí solos no mantienen activa la distribución.
+
+Para detener Falco:
 
 ```bash
 docker compose -f docker-compose.falco.yml down
