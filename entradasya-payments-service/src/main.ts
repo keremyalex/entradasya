@@ -18,6 +18,6 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new PaymentsExceptionFilter());
   app.enableShutdownHooks();
-  await app.listen(config.get<number>('PORT', 3004), '127.0.0.1');
+  await app.listen(config.get<number>('PORT', 3004), '0.0.0.0');
 }
 void bootstrap();
