@@ -52,6 +52,12 @@ docker compose down      # detener contenedores
 docker compose down -v   # detener y reiniciar bases de datos desde cero
 ```
 
+## Kubernetes local
+
+El despliegue de prueba en Ubuntu WSL se documenta en [k8s/local/README.md](k8s/local/README.md). Usa `kind`, volúmenes persistentes y las imágenes de GHCR verificadas con Cosign.
+
+El laboratorio temporal en AWS se documenta en [k8s/eks/README.md](k8s/eks/README.md). Requiere las ocho imágenes firmadas y permisos de EKS en la cuenta AWS.
+
 ## Imágenes firmadas en GHCR
 
 Al enviar cambios a `main`, `.github/workflows/devsecops-pipeline.yml` audita los ocho servicios. Si pasan las comprobaciones, publica cada imagen en `ghcr.io/keremyalex/entradasya/`, la firma por digest con Cosign y verifica la firma con la identidad de este workflow. Los pull requests solo ejecutan las auditorías; no publican imágenes.

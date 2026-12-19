@@ -1,5 +1,7 @@
 # Dependencias y artefactos de compilación
 node_modules/
+__pycache__/
+*.pyc
 dist/
 coverage/
 *.tsbuildinfo

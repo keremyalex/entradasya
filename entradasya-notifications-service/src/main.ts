@@ -18,6 +18,6 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new NotificationsExceptionFilter());
   app.enableShutdownHooks();
-  await app.listen(config.get<number>('PORT', 3006), '127.0.0.1');
+  await app.listen(config.get<number>('PORT', 3006), '0.0.0.0');
 }
 void bootstrap();
