@@ -16,6 +16,7 @@ metadata:
   name: postgres-data
 spec:
   accessModes: [ReadWriteOnce]
+  storageClassName: @@STORAGE_CLASS@@
   resources:
     requests:
       storage: 2Gi
@@ -26,6 +27,7 @@ metadata:
   name: events-storage
 spec:
   accessModes: [ReadWriteOnce]
+  storageClassName: @@STORAGE_CLASS@@
   resources:
     requests:
       storage: 1Gi
@@ -36,6 +38,7 @@ metadata:
   name: tickets-storage
 spec:
   accessModes: [ReadWriteOnce]
+  storageClassName: @@STORAGE_CLASS@@
   resources:
     requests:
       storage: 1Gi

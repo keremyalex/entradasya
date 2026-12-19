@@ -65,6 +65,7 @@ web_url = os.environ['K8S_LOCAL_WEB_URL']
 if not re.fullmatch(r'https?://[A-Za-z0-9.:-]+', web_url):
     raise SystemExit('K8S_LOCAL_WEB_URL no tiene un formato válido')
 template = template.replace('@@WEB_URL@@', web_url)
+template = template.replace('@@STORAGE_CLASS@@', 'standard')
 identity = 'https://github.com/keremyalex/entradasya/.github/workflows/devsecops-pipeline.yml@refs/heads/main'
 for short_name, service in expected.items():
     key = f'{short_name}_IMAGE'

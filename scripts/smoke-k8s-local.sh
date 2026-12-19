@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
-[[ "$(kubectl config current-context)" == 'kind-entradasya' ]]
+[[ "$(kubectl config current-context)" == "${EXPECTED_KUBE_CONTEXT:-kind-entradasya}" ]] || {
+  echo 'Contexto de Kubernetes inesperado' >&2
+  exit 1
+}
 
 for deployment in $(kubectl -n entradasya get deployments -o name); do
   kubectl -n entradasya rollout status "$deployment" --timeout=120s

@@ -1,0 +1,27 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: entradasya-test
+  region: sa-east-1
+  version: "1.37"
+  tags:
+    project: entradasya
+    environment: test
+vpc:
+  nat:
+    gateway: Disable
+iam:
+  withOIDC: true
+managedNodeGroups:
+  - name: lab
+    instanceType: t3.medium
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 1
+    volumeSize: 20
+    volumeEncrypted: true
+    privateNetworking: false
+addons:
+  - name: aws-ebs-csi-driver
+    attachPolicyARNs:
+      - arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2
