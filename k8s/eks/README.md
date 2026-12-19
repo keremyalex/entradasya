@@ -1,6 +1,6 @@
 # EntradasYa en EKS: laboratorio temporal
 
-Este entorno usa un clúster `entradasya-test` en `sa-east-1`, un nodo EC2 Linux `t3.medium`, tres volúmenes EBS `gp3` y servicios internos de Kubernetes. No crea balanceador ni NAT Gateway. La web y Mailpit se abren con `kubectl port-forward` desde Ubuntu WSL. Falco se ejecuta como `DaemonSet` en el nodo.
+Este entorno usa un clúster `entradasya-test` en `sa-east-1`, un nodo EC2 Linux `c7i-flex.large` (2 vCPU, 4 GiB, elegible para Free), tres volúmenes EBS `gp3` y servicios internos de Kubernetes. No crea balanceador ni NAT Gateway. La web y Mailpit se abren con `kubectl port-forward` desde Ubuntu WSL. Falco se ejecuta como `DaemonSet` en el nodo.
 
 **AWS cobra mientras existan los recursos.** EKS cobra USD 0,10 por hora con una versión de Kubernetes en soporte estándar, además de EC2, EBS e IPv4 pública. Consulta el saldo, la fecha de vencimiento y los productos cubiertos por tus créditos antes de crear el clúster. Un presupuesto de AWS es una alerta, no un límite automático de gasto. No dejes el clúster encendido después de la prueba.
 
