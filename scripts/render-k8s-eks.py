@@ -40,7 +40,7 @@ def main() -> None:
             parser.error(f"Entrada repetida o inválida en .env.images: {key}")
         values[key] = value
 
-    manifest = (root / "k8s/local/workloads.yaml.tpl").read_text(encoding="utf-8")
+    manifest = (root / "k8s/shared/workloads.yaml.tpl").read_text(encoding="utf-8")
     manifest = manifest.replace("@@WEB_URL@@", args.web_url)
     manifest = manifest.replace("@@STORAGE_CLASS@@", "entradasya-gp3")
     for short_name, service in SERVICES.items():

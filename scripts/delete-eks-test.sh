@@ -19,11 +19,23 @@ cluster_arn="$(aws eks describe-cluster --name entradasya-test --region sa-east-
   exit 1
 }
 if kubectl get namespace entradasya >/dev/null 2>&1; then
+  kubectl -n entradasya delete ingress entradasya-web --ignore-not-found --wait=true --timeout=10m
   kubectl delete namespace entradasya --wait=true --timeout=10m
 fi
 if kubectl get namespace falco >/dev/null 2>&1; then
   helm uninstall falco --namespace falco --wait || true
   kubectl delete namespace falco --wait=true --timeout=5m
 fi
+if helm -n kube-system status aws-load-balancer-controller >/dev/null 2>&1; then
+  helm -n kube-system uninstall aws-load-balancer-controller --wait
+fi
 eksctl delete cluster -f k8s/eks/cluster.yaml --wait
+policy_arn="arn:aws:iam::$actual_account:policy/EntradasYaTestALBPolicy"
+if aws iam get-policy --policy-arn "$policy_arn" >/dev/null 2>&1; then
+  managed="$(aws iam list-policy-tags --policy-arn "$policy_arn" \
+    --query "length(Tags[?Key=='managed-by' && Value=='entradasya-eks-test'])" --output text 2>/dev/null || true)"
+  if [[ "$managed" == 1 ]]; then
+    aws iam delete-policy --policy-arn "$policy_arn" || echo 'Revisa la política IAM del ALB manualmente.' >&2
+  fi
+fi
 echo 'Comprueba en AWS Billing y EC2 que no queden recursos de la prueba.'
