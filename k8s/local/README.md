@@ -75,4 +75,4 @@ Sin `--preview`, el script exige y verifica las **ocho** firmas de GitHub antes 
 
 ## Alcance
 
-Este clúster y sus credenciales de ejemplo son para pruebas locales. Antes de EKS habrá que definir gestión de secretos, base de datos y almacenamiento persistente adecuados, entrada HTTPS y un método de entrega de imágenes. Eliminar `kind` con `kind delete cluster --name entradasya` borra también los datos de prueba guardados en sus PVC.
+Este clúster y sus credenciales de ejemplo son para pruebas locales. El despliegue AWS está documentado en `k8s/eks/README.md` y publica la web por el DNS de un ALB. Eliminar `kind` con `kind delete cluster --name entradasya` borra también los datos de prueba guardados en sus PVC.

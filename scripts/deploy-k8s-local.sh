@@ -60,7 +60,7 @@ for line in (root / '.env.images').read_text(encoding='utf-8').splitlines():
         raise SystemExit(f'Entrada repetida o inválida en .env.images: {key}')
     values[key] = value
 
-template = (root / 'k8s/local/workloads.yaml.tpl').read_text(encoding='utf-8')
+template = (root / 'k8s/shared/workloads.yaml.tpl').read_text(encoding='utf-8')
 web_url = os.environ['K8S_LOCAL_WEB_URL']
 if not re.fullmatch(r'https?://[A-Za-z0-9.:-]+', web_url):
     raise SystemExit('K8S_LOCAL_WEB_URL no tiene un formato válido')
@@ -96,7 +96,7 @@ kubectl -n entradasya create secret generic entradasya-runtime \
 
 kubectl -n entradasya create configmap entradasya-db-init \
   --from-file=01-init-dbs.sql=docker/postgres/init-dbs.sql \
-  --from-file=02-apply-migrations.sh=k8s/local/02-apply-migrations.sh \
+  --from-file=02-apply-migrations.sh=k8s/shared/02-apply-migrations.sh \
   --dry-run=client -o yaml | kubectl apply -f -
 
 migration_args=()
@@ -108,7 +108,7 @@ done
 kubectl -n entradasya create configmap entradasya-db-migrations \
   "${migration_args[@]}" --dry-run=client -o yaml | kubectl apply -f -
 
-bash scripts/configure-nginx-k8s-local.sh
+bash scripts/configure-nginx-k8s.sh
 
 kubectl -n entradasya apply -f "$tmp_dir/workloads.yaml"
 for service in auth events orders payments tickets notifications checkin; do

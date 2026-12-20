@@ -1,15 +1,16 @@
 # EntradasYa en EKS: laboratorio temporal
 
-Este entorno usa un clúster `entradasya-test` en `sa-east-1`, un nodo EC2 Linux `c7i-flex.large` (2 vCPU, 4 GiB, elegible para Free), tres volúmenes EBS `gp3` y servicios internos de Kubernetes. No crea balanceador ni NAT Gateway. La web y Mailpit se abren con `kubectl port-forward` desde Ubuntu WSL. Falco se ejecuta como `DaemonSet` en el nodo.
+Este entorno usa un clúster `entradasya-test` en `sa-east-1`, un nodo EC2 Linux `c7i-flex.large` (2 vCPU, 4 GiB, elegible para Free) y tres volúmenes EBS `gp3`. Un Application Load Balancer (ALB) publica solo la web por el DNS que asigna AWS, sin dominio propio ni `port-forward`. Los demás servicios, PostgreSQL y Mailpit permanecen internos. Falco se ejecuta como `DaemonSet` en el nodo.
 
-**AWS cobra mientras existan los recursos.** EKS cobra USD 0,10 por hora con una versión de Kubernetes en soporte estándar, además de EC2, EBS e IPv4 pública. Consulta el saldo, la fecha de vencimiento y los productos cubiertos por tus créditos antes de crear el clúster. Un presupuesto de AWS es una alerta, no un límite automático de gasto. No dejes el clúster encendido después de la prueba.
+**AWS cobra mientras existan los recursos.** En este laboratorio se facturan EKS, EC2, EBS, IPv4 pública y el ALB. Consulta el saldo y los productos cubiertos por tus créditos antes de crear el clúster. Un presupuesto de AWS es una alerta, no un límite automático de gasto. El ALB expone la web por **HTTP**, así que usa solo datos y credenciales de prueba. No dejes el clúster encendido después de la prueba.
 
 ## Requisitos
 
 - El PR de Kubernetes debe estar integrado en `main` y el workflow de `main` debe haber firmado las **ocho** imágenes. Descarga el nuevo artefacto `signed-images` y guarda su contenido como `.env.images` en la raíz. El script EKS rechaza imágenes sin digest o firma válida.
 - Conserva `.env` y `.env.images` fuera de Git. Cambia `JWT_SECRET`, `INTERNAL_API_KEY` y `POSTGRES_PASSWORD` por valores propios. La inicialización SQL del repositorio contiene contraseñas fijas para seis bases: este procedimiento está limitado a datos de prueba.
 - La identidad AWS debe poder crear EKS, CloudFormation, VPC/EC2, IAM, el grupo de nodos y el complemento EBS CSI. Usa la misma identidad para crear, manejar y borrar el clúster.
-- Ubuntu WSL necesita AWS CLI v2, `eksctl`, `kubectl`, Helm, Cosign, Python 3 y `curl`.
+- Ubuntu WSL necesita AWS CLI v2, `eksctl`, `kubectl`, Helm, Cosign, Python 3 y `curl`. WSL solo administra AWS; los servicios se ejecutan en EKS.
+- La identidad AWS necesita permisos para instalar el AWS Load Balancer Controller y crear su política IAM y el ALB.
 
 ## Preparar Ubuntu WSL
 
@@ -37,25 +38,19 @@ export EXPECTED_AWS_ACCOUNT_ID='TU_ID_DE_CUENTA'
 
 ```bash
 bash scripts/create-eks-test.sh
-bash scripts/deploy-k8s-eks.sh
-EXPECTED_KUBE_CONTEXT="$(aws eks describe-cluster --name entradasya-test --region sa-east-1 --query cluster.arn --output text)" \
-  bash scripts/smoke-k8s-local.sh
+bash scripts/install-alb-controller-eks.sh
+bash scripts/publish-k8s-eks.sh
+bash scripts/smoke-k8s-eks.sh
 bash scripts/deploy-falco-k8s-eks.sh
 ```
 
-`cluster.yaml` crea una VPC nueva con subredes públicas para el nodo y desactiva el NAT Gateway. El complemento EBS CSI crea volúmenes para PostgreSQL, PDF y archivos de eventos. `storage-class.yaml` usa cifrado y borrado del volumen al eliminar su PVC. El script de despliegue verifica las firmas de GHCR con Cosign, genera el YAML final desde la plantilla compartida y crea los `Deployment`, `StatefulSet`, `Service`, PVC, ConfigMaps y Secret.
+`cluster.yaml` crea una VPC nueva con subredes públicas para el nodo y desactiva el NAT Gateway. El complemento EBS CSI crea volúmenes para PostgreSQL, PDF y archivos de eventos. `storage-class.yaml` usa cifrado y borrado del volumen al eliminar su PVC. `install-alb-controller-eks.sh` instala el controlador y sus permisos IAM. `publish-k8s-eks.sh` verifica las ocho firmas de GHCR mediante el script de despliegue, crea los recursos de Kubernetes, aplica `ingress.yaml`, espera el DNS del ALB y actualiza `WEB_URL` y `WEB_ORIGIN` con esa dirección. Los manifiestos compartidos están en `k8s/shared/`.
 
 Si un Pod no cabe en el nodo, revisa `kubectl -n entradasya describe pod` y el consumo de `kubectl top nodes` antes de modificar el tamaño del grupo de nodos. Un cambio de tamaño aumenta el costo.
 
 ## Probar la web y Falco
 
-En una terminal WSL, deja ejecutándose:
-
-```bash
-bash scripts/port-forward-k8s-eks.sh
-```
-
-El script muestra la IP de WSL. Desde Windows abre `http://IP_DE_WSL:28080` para la web y `http://IP_DE_WSL:28025` para Mailpit. Si cambia la IP de WSL, ejecuta otra vez el despliegue para actualizar `WEB_URL`.
+`publish-k8s-eks.sh` muestra la URL pública `http://...elb.sa-east-1.amazonaws.com`. Ábrela desde Windows; no hace falta mantener WSL encendido. `smoke-k8s-eks.sh` prueba `/health` y `/api/events` a través del ALB. Mailpit permanece interno y no se expone a Internet.
 
 En otra terminal WSL puedes demostrar la alerta:
 
@@ -68,11 +63,9 @@ kubectl -n entradasya delete pod falco-demo
 
 ## Borrar el laboratorio
 
-Detén el `port-forward` con `Ctrl+C` y luego:
-
 ```bash
 export EXPECTED_AWS_ACCOUNT_ID='TU_ID_DE_CUENTA'
 bash scripts/delete-eks-test.sh --delete
 ```
 
-El script borra primero los namespaces para liberar los volúmenes y luego elimina el clúster con `eksctl`. Confirma en AWS que no queden instancias EC2, volúmenes EBS ni otros recursos del clúster. Borrar solo los nodos no detiene el cargo de EKS.
+El script elimina primero el Ingress para liberar el ALB, luego los namespaces y el controlador, y finalmente el clúster con `eksctl`. Confirma en AWS que no queden ALB, instancias EC2, volúmenes EBS ni otros recursos del clúster. Borrar solo los nodos no detiene el cargo de EKS.

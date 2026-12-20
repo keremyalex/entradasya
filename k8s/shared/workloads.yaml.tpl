@@ -1,4 +1,4 @@
-# Rendered by scripts/deploy-k8s-local.sh using signed digests from .env.images.
+# Shared Kubernetes workloads rendered with signed digests from .env.images.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,7 +6,7 @@ metadata:
 data:
   WEB_ORIGIN: "@@WEB_URL@@"
   WEB_URL: "@@WEB_URL@@"
-  MAIL_FROM: "no-reply@entradasya.local"
+  MAIL_FROM: "no-reply@entradasya.test"
   JWT_EXPIRES_IN_SECONDS: "3600"
   HTTP_TIMEOUT_MS: "3000"
 ---
